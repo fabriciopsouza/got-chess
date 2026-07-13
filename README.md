@@ -26,6 +26,10 @@ pip install -r requirements.txt
 python main.py
 ```
 
+As peças são **sprites em pixel art** temáticos (dragão no lugar do cavalo,
+castelo no lugar da torre, coroa/espada para o rei…), desenhados em 16×16 e
+escalados com fator inteiro para ficarem nítidos. Prévia: [`assets/preview.png`](assets/preview.png).
+
 - **Clique** numa peça da vez para ver os lances legais (pontos = casa livre,
   anel = captura); **clique** no destino para mover.
 - Passe o **mouse** sobre uma peça para ver seu nome no painel.
@@ -50,8 +54,13 @@ Sem sprites externos: tudo é desenhado em tempo real (partículas, polígonos,
   [`game/animation_pool.py`](game/animation_pool.py) — `EffectSelector.choose()`
 - **Novos efeitos de captura:** [`game/effects.py`](game/effects.py)
   (crie a classe, registre em `EFFECT_FACTORIES` / `EFFECT_KEYS`)
-- **Plugar sprites no lugar do desenho procedural:**
-  [`game/renderer.py`](game/renderer.py), método `_draw_piece`
+- **Arte das peças (pixel art):** edite os mapas em
+  [`assets/gen_sprites.py`](assets/gen_sprites.py) e rode
+  `python assets/gen_sprites.py` para regerar `assets/pieces/*.png`. Cada peça é
+  um ícone 16×16 (contorno automático); só a paleta muda entre os lados.
+- **Como as peças são desenhadas:** [`game/renderer.py`](game/renderer.py),
+  método `_draw_piece` carrega o sprite e, se faltar o arquivo, cai no desenho de
+  ficha (`_draw_token`) — o jogo nunca quebra por falta de arte.
 
 ## Arquitetura
 
@@ -65,6 +74,10 @@ game/
   particles.py     motor de partículas (base das animações)
   effects.py       os 5 efeitos + diretor de animação + screen shake
   animation_pool.py  seletor de animação  <-- ponto de extensão autoral
+assets/
+  gen_sprites.py   gerador dos sprites (mapas de pixel art -> PNG)  <-- edite a arte aqui
+  pieces/          12 sprites 16×16 (green_/black_ x 6 peças)
+  preview.png      folha de contato das peças (clara + escura, 2 lados)
 smoke_test.py      valida tudo sem abrir janela (SDL dummy)
 ```
 

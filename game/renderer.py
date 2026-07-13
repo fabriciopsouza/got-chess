@@ -5,12 +5,25 @@ xadrez. Isso dá leitura instantânea (você sabe que é uma torre) e ainda carr
 identidade visual dos lados. Os nomes temáticos aparecem no painel ao passar o
 mouse, mantendo o tabuleiro limpo.
 """
+import os
+
 import chess
 import pygame
 
 from .config import SQUARE, BOARD_SIZE, BOARD_ORIGIN, PANEL_X, PANEL_W, \
     square_center_local
 from . import theme
+
+# Sprites em pixel art (assets/pieces/{green|black}_{peca}.png). Gerados por
+# assets/gen_sprites.py. Se faltar algum arquivo, a peca cai no desenho de ficha.
+ASSET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         "assets", "pieces")
+SPRITE_PX = 16                       # lado nativo do icone
+_COLOR_TAG = {chess.WHITE: "green", chess.BLACK: "black"}
+_PIECE_TAG = {
+    chess.PAWN: "pawn", chess.KNIGHT: "knight", chess.BISHOP: "bishop",
+    chess.ROOK: "rook", chess.QUEEN: "queen", chess.KING: "king",
+}
 
 LIGHT = (202, 183, 138)      # casa clara (pergaminho)
 DARK = (107, 86, 65)         # casa escura (madeira velha)
@@ -52,6 +65,24 @@ class Renderer:
         self.head_font = pygame.font.SysFont("georgia", 17, bold=True)
         self.font = pygame.font.SysFont("segoeui", 16)
         self.small = pygame.font.SysFont("segoeui", 13)
+        self.sprites = self._load_sprites()
+
+    def _load_sprites(self):
+        """Carrega os sprites de pixel art escalados por fator INTEIRO (pixels
+        nitidos). Peca sem arquivo simplesmente nao entra no dicionario e usa o
+        fallback de ficha — o jogo nunca quebra por falta de arte."""
+        factor = max(1, int(SQUARE * 0.86) // SPRITE_PX)
+        size = SPRITE_PX * factor
+        out = {}
+        for color, ctag in _COLOR_TAG.items():
+            for pt, ptag in _PIECE_TAG.items():
+                path = os.path.join(ASSET_DIR, f"{ctag}_{ptag}.png")
+                try:
+                    img = pygame.image.load(path).convert_alpha()
+                except (pygame.error, FileNotFoundError):
+                    continue
+                out[(pt, color)] = pygame.transform.scale(img, (size, size))
+        return out
 
     # ----- tabuleiro (espaço LOCAL, 0..BOARD_SIZE) -----------------------
     def draw_board(self, surf, gs, hover_sq):
@@ -92,6 +123,20 @@ class Renderer:
 
     def _draw_piece(self, surf, sq, piece):
         cx, cy = square_center_local(sq)
+        spr = self.sprites.get((piece.piece_type, piece.color))
+        if spr is None:
+            self._draw_token(surf, cx, cy, piece)   # fallback: ficha + glifo
+            return
+        w, h = spr.get_size()
+        # sombra rasa no chao, so para assentar a peca na casa
+        shadow = pygame.Surface((w, 10), pygame.SRCALPHA)
+        pygame.draw.ellipse(shadow, (0, 0, 0, 70), (0, 0, w, 10))
+        surf.blit(shadow, (cx - w // 2, cy + h // 2 - 9))
+        surf.blit(spr, (cx - w // 2, cy - h // 2))
+
+    def _draw_token(self, surf, cx, cy, piece):
+        """Desenho procedural antigo (ficha + anel + glifo). Usado quando o sprite
+        do tipo/cor nao esta disponivel."""
         r = int(SQUARE * 0.40)
         shadow = pygame.Surface((r * 2 + 8, r * 2 + 8), pygame.SRCALPHA)
         pygame.draw.circle(shadow, (0, 0, 0, 90), (r + 4, r + 6), r)
